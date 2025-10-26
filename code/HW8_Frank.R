@@ -66,7 +66,7 @@ print(flower_data, n = 6, width = Inf)
 #***********************************************************
 
 
-# 查看数据概览
+# check the data
 names(data)
 glimpse(data)
 summary(data)
@@ -111,7 +111,7 @@ ggplot(top_pollinators, aes(x = reorder(VISSP_CODE, n), y = n)) +
            label = "Top species dominate dataset", color = "red")
 
 # -------------------------------
-# 3️⃣ 图 3: Plant-Pollinator Interaction Heatmap
+# figure3: Plant-Pollinator Interaction Heatmap
 # -------------------------------
 interaction_matrix <- data %>%
   count(PLTSP_CODE, VISSP_CODE) %>%
@@ -121,11 +121,10 @@ heatmap(interaction_matrix,
         Rowv = NA, Colv = NA, scale = "row",
         main = "Plant-Pollinator Interaction Intensity")
 
-# 注释：
-# 热图显示某些植物或昆虫只在极少数观察中出现（值接近0），可能导致分析偏差。
+#this show some species would be much more than others. 
 
 # -------------------------------
-# 4️⃣ 可选图 4: Yearly observation trends
+# figure4: Yearly observation trends
 # -------------------------------
 data %>%
   mutate(YEAR = as.integer(YEAR)) %>%
@@ -139,5 +138,122 @@ data %>%
   annotate("text", x = 2015, y = max(data$NO_INT, na.rm = TRUE),
            label = "Sampling effort varies over years", color = "red")
 
-# 注释：
-# 可见不同年份的观测次数差异较大，分析时需考虑采样强度变化。
+# The observation year looks fine. After 2019, the covid could make the sampling harder. 
+
+
+#**********************************************************
+#*B. In code comments and/or figure annotations, highlight any outliers or changes/imbalances in the  dataset that might impact your interpretation of the data.  Figure annotations will likely make this easier than a comment referring to row 325,678 of your data frame, for example.
+#**********************************************************
+
+summary(data$NO_INT)
+sd_NO_INT <- sd(data$NO_INT, na.rm = TRUE)
+
+# 输出结果
+summary(data$NO_INT)
+sd_NO_INT
+colSums(is.na(data))
+
+data_clean <- data %>% filter(is.finite(NO_INT))
+
+ggplot(data_clean, aes(y = NO_INT)) +
+  geom_boxplot(fill = "lightblue") +
+  labs(title = "Boxplot of NO_INT (cleaned data)")
+
+
+ggplot(data, aes(y = NO_INT + 1)) +
+  geom_boxplot(fill = "lightblue") +
+  scale_y_log10() +
+  labs(title = "Boxplot of Interaction Counts (log10 scale)",
+       y = "log10(NO_INT + 1)") +
+  theme_minimal()
+
+
+
+
+ggplot(data_clean, aes(y = NO_INT)) +
+  geom_boxplot(fill = "lightblue") +
+  labs(title = "Boxplot of Interaction Counts (NO_INT)",
+       y = "Number of Interactions") +
+  theme_minimal() +
+  annotate("text", y = max(data$NO_INT, na.rm = TRUE), x = 1.2, 
+           label = paste("Max value:", max(data$NO_INT, na.rm = TRUE)), color = "red")
+
+
+high_NO_INT <- data %>% 
+  filter(NO_INT > 100)
+
+# 查看结果
+print(high_NO_INT, width = Inf)
+
+#**********************************************************
+#*This part can show that some data are over 50 or 100, and they are unreliable values
+#**********************************************************
+
+#I want to see if temperature have the correlation between with the insect visit. 
+ggplot(data_clean, aes(x = TEMP, y = NO_INT)) +
+  geom_point(alpha = 0.6, color = "blue") +        # plot image.
+  geom_smooth(method = "lm", se = TRUE, color = "red") + # line mode
+  labs(
+    title = "Relationship between NO_INT and TEMP",
+    x = "Temperature (TEMP)",
+    y = "Number of Interactions (NO_INT)"
+  ) +
+  theme_minimal()
+
+
+# I try to more too big values. 
+
+filtered_data <- data_clean %>%
+  filter(
+    !is.na(NO_INT),       # 去掉 NO_INT 是 NA 的行
+    !is.na(TEMP),         # 去掉 TEMP 是 NA 的行
+    NO_INT <= 20          # 去掉 NO_INT > 50 的极端值
+  )
+
+# 绘制散点图 + 拟合线
+ggplot(filtered_data, aes(x = TEMP, y = NO_INT)) +
+  geom_point(alpha = 0.6, color = "blue") +
+  geom_smooth(method = "lm", se = TRUE, color = "red") +
+  labs(
+    title = "Relationship between NO_INT and TEMP (Filtered: NO_INT ≤ 50)",
+    x = "Temperature (TEMP)",
+    y = "Number of Interactions (NO_INT)"
+  ) +
+  theme_minimal()
+
+
+
+
+#checking about different number of species. 
+ggplot(data_clean, aes(x = VISSP_NO, y = NO_INT)) +
+  geom_point(alpha = 0.6, color = "blue") +        # plot image.
+  geom_smooth(method = "lm", se = TRUE, color = "red") + # line mode
+  labs(
+    title = "Relationship between NO_INT and TEMP",
+    x = "VISSP",
+    y = "Number of Interactions (NO_INT)"
+  ) +
+  theme_minimal()
+
+
+# I try to more too big values. 
+
+filtered_data_1 <- data_clean %>%
+  filter(
+    !is.na(NO_INT),       
+    !is.na(VISSP_NO),   
+    NO_INT <= 30         
+  )
+
+# 绘制散点图 + 拟合线
+ggplot(filtered_data_1, aes(x = VISSP_NO, y = NO_INT)) +
+  geom_point(alpha = 0.6, color = "blue") +
+  geom_smooth(method = "lm", se = TRUE, color = "red") +
+  labs(
+    title = "Relationship between NO_INT and VISSP_NO (Filtered: NO_INT ≤ 50)",
+    x = "VISSP_NO",
+    y = "Number of Interactions (NO_INT)"
+  ) +
+  theme_minimal()
+
+# These extreme values do affect the correlation.
